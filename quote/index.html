@@ -101,7 +101,7 @@ h1.qtitle{font-size:20pt;font-weight:700;text-decoration:underline;text-align:ce
 .legend{margin:0;padding:0;list-style:none}
 .legend li{margin-left:36pt;font-size:11pt;line-height:1.28}
 
-.descbox{border:1pt solid #000;padding:6pt 9pt 9pt;margin-top:0;break-inside:auto}
+.descbox{border:1pt solid #000;padding:6pt 9pt 9pt;margin-top:12pt;break-inside:auto}
 .descbox h4{margin:0 0 2pt;font-size:12pt;font-weight:700}
 .descbox p{margin:0;font-size:12pt;line-height:13.8pt;white-space:pre-wrap;word-wrap:break-word}
 .descbox p:last-child{margin-bottom:0}
@@ -371,12 +371,6 @@ const COMPANY = {
   }
 };
 
-const LEGEND_DEFAULT = [
-  "NILONO – Nylon leg",
-  "Skatalo – Aluminum Shoebox",
-  "Pordo – Door type",
-  "Fronto – Front panel"
-].join("\n");
 
 
 const F = id => document.getElementById(id);
@@ -596,13 +590,6 @@ function buildPages(){
       " Toilet Cubicle System) Total: " + (String(s.units).trim() || "____") + " UNITS").replace(/\s{2,}/g, " ").trim();
   blocks.push({node: model});
 
-  {
-    const ul = el("ul","legend");
-    LEGEND_DEFAULT.split("\n").filter(l => l.trim()).forEach(l => {
-      ul.appendChild(el("li", null, esc(l)));
-    });
-    blocks.push({node: ul});
-  }
 
   /* ---- description box (splittable) ---- */
   const descParas = s.desc.split(/\r?\n/).map(t => ({text:t}));
