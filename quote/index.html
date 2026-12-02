@@ -185,7 +185,7 @@ table.deliv td.k{width:91pt}
         <div class="row">
           <div class="field" style="flex:0 0 118px">
             <label>Code</label>
-            <input type="text" id="c_code" maxlength="6" placeholder="KCE" style="text-transform:uppercase">
+            <input type="text" id="c_code" maxlength="6" placeholder="ABC" style="text-transform:uppercase">
           </div>
           <div class="field">
             <label>Company name <b>*</b></label>
@@ -396,22 +396,6 @@ const LEGEND_DEFAULT = [
   "Fronto – Front panel"
 ].join("\n");
 
-const DESC_DEFAULT = [
-  "Set of cubicle overall size 2810mm (W) x 1600 (D)  x 2100mm (H), consists of 3 nos  door  size 600 x 1900mm high, 2 no intermediate   pilaster,   2   nos end pilaster  and  2 no dividing panel size 1600 x 1920mm high",
-  "RM 5,700",
-  "",
-  "Set of cubicle overall size 1850mm (W) x 1650 (D) x 2100mm (H), consists of 2 nos  door  size 600 x 1900mm high,1 no intermediate   pilaster,  1  nos   end pilaster  and  2 no dividing panel size 1650 x 1920mm high",
-  "RM 3,800",
-  "",
-  "Set of cubicle overall size 3600mm (W) x 1750 (D) x 2100mm (H), consists of 3 nos  door  size 600 x 1900mm high,2 no intermediate   pilaster,  2  nos   end pilaster  and  2 no dividing panel size 1750 x 1920mm high",
-  "RM 5700 x 3 sets = RM 17,100",
-  "",
-  "Set of cubicle overall size 2300mm (W) x 1750 (D) x 2100mm (H), consists of 2 nos  door  size 600 x 1900mm high,1 no intermediate   pilaster,  1  nos   end pilaster  and  2 no dividing panel size 1750 x 1920mm high",
-  "RM 3800 x 3 sets = RM 11,400",
-  "",
-  "Set of cubicle overall size 2250mm (W) x 1750 (D) x 2100mm (H), consists of 2 nos  door  size 600 x 1900mm high,1 no intermediate   pilaster,  1  nos   end pilaster  and  2 no dividing panel size 1750 x 1920mm high",
-  "RM 3800 x 2 sets = RM 7,600"
-].join("\n");
 
 const F = id => document.getElementById(id);
 
@@ -437,15 +421,9 @@ function loadDB(){
     }
   }catch(e){ console.warn("localStorage unavailable", e); }
 
-  if(!DB.customers.length){
-    DB.customers.push({
-      code:"KCE",
-      name:"KCE SYNERGY CONSTRUCTION SDN BHD",
-      addr:"Lot 5303, Jalan Semenyih, Batu 19,  Kawasan Perindustrian kajang Jaya,\n43500 Semenyih Selangor.",
-      attn:"Mr. Sim"
-    });
-  }
+  /* no demo customer — the list starts empty and grows as you save customers */
 }
+
 function saveDB(){
   try{ localStorage.setItem(LS_KEY, JSON.stringify(DB)); }
   catch(e){ console.warn("save failed", e); }
@@ -471,10 +449,16 @@ function autoCode(name){
   const words = (name||"").toUpperCase().replace(/[^A-Z0-9 ]/g," ").split(/\s+/)
       .filter(w => w && !SKIP.has(w));
   if(!words.length) return "";
-  let code = "";
-  for(const w of words){ if(code.length < 3) code += w[0]; }
-  let i = 1;
-  while(code.length < 3 && words[0] && i < words[0].length){ code += words[0][i++]; }
+  // a ready-made 3-letter brand word wins (KCE SYNERGY CONSTRUCTION → KCE)
+  if(words[0].length === 3) return words[0];
+  // otherwise 3+ words → initials of the first three
+  if(words.length >= 3) return words.slice(0,3).map(w => w[0]).join("").slice(0,3);
+  // 2 words but the first one is long enough → first three letters (KCE SYNERGY → KCE)
+  if(words.length === 2 && words[0].length >= 3) return words[0].slice(0,3);
+  // single word → consonants first (PAPAYA → PPY), then pad with leftover letters (KCE → KCE)
+  const letters = words.join("");
+  let code = letters.split("").filter(c => !"AEIOU".includes(c)).slice(0,3).join("");
+  for(const ch of letters){ if(code.length >= 3) break; if(!code.includes(ch)) code += ch; }
   return code.slice(0,3);
 }
 function money(n){
@@ -536,7 +520,7 @@ function writeForm(s){
   F("model").value = s.model ?? "Stalo|S/S Alloy leg";
   F("units").value = s.units ?? 30;
   F("legend").value = s.legend ?? LEGEND_DEFAULT;
-  F("desc").value = s.desc ?? DESC_DEFAULT;
+  F("desc").value = s.desc ?? "";
   F("total").value = s.total ?? "";
   F("mm_div").value = s.mm_div ?? "12";
   F("mm_height").value = s.mm_height ?? "2100";
@@ -552,22 +536,6 @@ function blankDraft(){
     proj_prefix:"PROPOSED TOILET CUBICLE FOR", proj_name:"",
     model:"Stalo|S/S Alloy leg", units:"", legend:LEGEND_DEFAULT,
     desc:"", total:"",
-    mm_div:"12", mm_height:"2100", mm_clear:"150",
-    colour_count:"Two", colour_type:"solid"
-  };
-}
-function sampleDraft(){
-  const today = new Date();
-  return {
-    code:"KCE",
-    name:"KCE SYNERGY CONSTRUCTION SDN BHD",
-    addr:"Lot 5303, Jalan Semenyih, Batu 19,  Kawasan Perindustrian kajang Jaya,\n43500 Semenyih Selangor.",
-    attn:"Mr. Sim",
-    ref:"Q/KCE/"+ddmmmyy(today), dateStr:formatDate(today),
-    proj_prefix:"PROPOSED TOILET CUBICLE FOR",
-    proj_name:"A FACTORY AT ALOR GAJAH.",
-    model:"Stalo|S/S Alloy leg", units:30, legend:LEGEND_DEFAULT,
-    desc:DESC_DEFAULT, total:"RM 57,000",
     mm_div:"12", mm_height:"2100", mm_clear:"150",
     colour_count:"Two", colour_type:"solid"
   };
@@ -707,12 +675,18 @@ function buildPages(){
     used = 0;
   }
 
-  function addBlock(node, h){
-    h = h == null ? measureHeight(node) : h;
+  function overflows(){
+    return cur && cur.body.scrollHeight > CONTENT_H + 1;
+  }
+  function addBlock(node){
     if(!cur) newPage();
-    if(used > 0 && used + h > CONTENT_H) newPage();
     cur.body.appendChild(node);
-    used += h;
+    if(overflows() && cur.body.children.length > 1){
+      cur.body.removeChild(node);
+      newPage();
+      cur.body.appendChild(node);
+    }
+    used = cur.body.scrollHeight;
   }
 
   blocks.forEach(b => {
@@ -784,8 +758,16 @@ function buildPages(){
         box.appendChild(totalNode.cloneNode(true));
         acc += hTotal;
       }
+      const hadOther = cur.body.children.length > 0;
       cur.body.appendChild(box);
-      used += acc;
+      used = cur.body.scrollHeight;
+      // safety: estimates were close but real layout overflows → move the box to a fresh page
+      if(overflows() && hadOther){
+        cur.body.removeChild(box);
+        newPage();
+        cur.body.appendChild(box);
+        used = cur.body.scrollHeight;
+      }
 
       if(i >= groups.length) break;
 
@@ -802,10 +784,17 @@ function buildPages(){
     }
   })();
 
-  addBlock(terms);
-  addBlock(deliv);
-  addBlock(closing);
-  addBlock(sig);
+  // closing group (terms + delivery + signature): keep it together so the signature is
+  // never orphaned on an almost-empty page — but only move it if it really does not fit
+  const tailBlocks = [terms, deliv, closing, sig];
+  const hadContent = cur.body.children.length > 0;
+  tailBlocks.forEach(b => cur.body.appendChild(b));
+  if(overflows() && hadContent){
+    tailBlocks.forEach(b => cur.body.removeChild(b));
+    newPage();
+    tailBlocks.forEach(b => cur.body.appendChild(b));
+  }
+  used = cur.body.scrollHeight;
 
   window.__DBG = { contentH: CONTENT_H, blocks: blocks.map(b => [b.node.className || b.node.tagName, Math.round(measureHeight(b.node))]),
                    terms: Math.round(measureHeight(terms)), deliv: Math.round(measureHeight(deliv)),
