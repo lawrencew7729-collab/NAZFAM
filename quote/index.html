@@ -189,17 +189,17 @@ table.deliv td.k{width:91pt}
           </div>
           <div class="field">
             <label>Company name <b>*</b></label>
-            <input type="text" id="c_name" list="custList" placeholder="KCE SYNERGY CONSTRUCTION SDN BHD">
+            <input type="text" id="c_name" list="custList" placeholder="Company name as in SSM">
             <datalist id="custList"></datalist>
           </div>
         </div>
         <div class="field">
           <label>Address</label>
-          <textarea id="c_addr" rows="3" placeholder="Lot 5303, Jalan Semenyih, Batu 19, Kawasan Perindustrian Kajang Jaya,&#10;43500 Semenyih Selangor."></textarea>
+          <textarea id="c_addr" rows="3" placeholder="Street, area,&#10;postcode city, state."></textarea>
         </div>
         <div class="field">
           <label>Attn</label>
-          <input type="text" id="c_attn" placeholder="Mr. Sim">
+          <input type="text" id="c_attn" placeholder="Mr. / Ms. ...">
         </div>
         <div class="inline">
           <button class="btn sm" id="btnSaveCust">Save / Update Customer</button>
@@ -214,7 +214,7 @@ table.deliv td.k{width:91pt}
         <div class="row">
           <div class="field">
             <label>Our ref</label>
-            <input type="text" id="ref" placeholder="Q/KCE/070826">
+            <input type="text" id="ref" placeholder="Q/CODE/DDMMYY">
           </div>
           <div class="field" style="flex:0 0 150px">
             <label>Date</label>
@@ -416,14 +416,27 @@ const DESC_DEFAULT = [
 const F = id => document.getElementById(id);
 
 /* ---------------- storage ---------------- */
-const LS_KEY = "nazfam_quotation_v1";
+const LS_KEY = "nazfam_quotation_v2";
+const LS_OLD = "nazfam_quotation_v1";
 let DB = { customers: [], quotes: [], draft: null };
 
 function loadDB(){
   try{
     const raw = localStorage.getItem(LS_KEY);
     if(raw) DB = Object.assign(DB, JSON.parse(raw));
+    else{
+      // migrate from v1: keep customers + saved quotes, drop the old draft (it held demo data)
+      const old = localStorage.getItem(LS_OLD);
+      if(old){
+        const o = JSON.parse(old);
+        DB.customers = o.customers || [];
+        DB.quotes = o.quotes || [];
+        DB.draft = null;
+        saveDB();
+      }
+    }
   }catch(e){ console.warn("localStorage unavailable", e); }
+
   if(!DB.customers.length){
     DB.customers.push({
       code:"KCE",
@@ -484,10 +497,8 @@ function parseDateStr(s){
   return null;
 }
 function setRefDate(d){
-  const parts = F("ref").value.split("/");
-  while(parts.length < 3) parts.push("");
-  parts[2] = ddmmmyy(d);
-  F("ref").value = parts.join("/");
+  const code = F("c_code").value.trim().toUpperCase();
+  F("ref").value = code ? ("Q/" + code + "/" + ddmmmyy(d)) : ("Q/" + ddmmmyy(d));
 }
 
 /* ---------------- form <-> state ---------------- */
@@ -537,9 +548,9 @@ function blankDraft(){
   const today = new Date();
   return {
     code:"", name:"", addr:"", attn:"",
-    ref:"Q//"+ddmmmyy(today), dateStr:formatDate(today),
+    ref:"Q/"+ddmmmyy(today), dateStr:formatDate(today),
     proj_prefix:"PROPOSED TOILET CUBICLE FOR", proj_name:"",
-    model:"Stalo|S/S Alloy leg", units:30, legend:LEGEND_DEFAULT,
+    model:"Stalo|S/S Alloy leg", units:"", legend:LEGEND_DEFAULT,
     desc:"", total:"",
     mm_div:"12", mm_height:"2100", mm_clear:"150",
     colour_count:"Two", colour_type:"solid"
@@ -632,9 +643,9 @@ function buildPages(){
   }
 
   const [modelName, modelDesc] = (s.model || "|").split("|");
-  const model = el("div","modelline",
-    "(Nazfam " + esc(modelName) + " - " + esc(modelDesc) + " Toilet Cubicle System) Total: " +
-    esc(s.units) + " UNITS");
+  const model = el("div","modelline");
+  model.textContent = ("(Nazfam " + modelName + " - " + modelDesc +
+      " Toilet Cubicle System) Total: " + (String(s.units).trim() || "____") + " UNITS").replace(/\s{2,}/g, " ").trim();
   blocks.push({node: model});
 
   if(s.legend.trim()){
@@ -843,8 +854,7 @@ function updateRef(){
   const d = new Date();
   const code = F("c_code").value.trim().toUpperCase() || autoCode(F("c_name").value);
   F("c_code").value = code;
-  const parts = F("ref").value.split("/");
-  F("ref").value = "Q/" + code + "/" + ddmmmyy(d);
+  F("ref").value = code ? ("Q/" + code + "/" + ddmmmyy(d)) : ("Q/" + ddmmmyy(d));
 }
 
 function refreshCustomerList(){
@@ -1108,8 +1118,8 @@ F("btnZoomOut").addEventListener("click", () => { zoom = Math.max(0.2, zoom - 0.
 
 /* boot */
 loadDB();
-if(DB.draft && DB.draft.name) writeForm(DB.draft);
-else writeForm(sampleDraft());
+if(DB.draft) writeForm(DB.draft);
+else writeForm(blankDraft());
 if(!F("ref").value) updateRef();
 refreshCustomerList(); refreshHistory(); fitZoom();
 buildPages();
