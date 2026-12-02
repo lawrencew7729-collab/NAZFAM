@@ -280,18 +280,6 @@ table.deliv td.k{width:91pt}
           <label>Total contract</label>
           <input type="text" id="total" placeholder="RM 57,000">
         </div>
-        <div class="card" style="margin:10px 0 0;background:#F7F9FC">
-          <div class="body">
-            <label style="margin-bottom:5px">Price helper &nbsp;<span class="note" style="display:inline">unit price × sets → generated line</span></label>
-            <div class="row" style="align-items:flex-end">
-              <div class="field" style="margin:0"><label>Unit price (RM)</label><input type="number" id="calcUnit" step="50" placeholder="5700"></div>
-              <div class="field" style="margin:0;flex:0 0 80px"><label>Sets</label><input type="number" id="calcSets" min="1" step="1" value="1"></div>
-              <button class="btn sm" id="btnCalcInsert" style="flex:0 0 auto;margin-bottom:1px">Generate &amp; insert</button>
-            </div>
-            <div class="note" id="calcPreview" style="margin-top:7pt"></div>
-            <button class="btn sm" id="btnAutoTotal" style="margin-top:6px">Sum description into Total</button>
-          </div>
-        </div>
       </div>
     </div>
 
@@ -635,8 +623,7 @@ function buildPages(){
   terms.innerHTML =
     '<p class="l">*All quote is based on;</p>' +
     '<p class="l ind"><b>' + esc(s.mm_div) + 'mm</b> phenolic compact board</p>' +
-    '<p class="l">' + esc(s.colour_count) + ' <span class="ct">' + esc(s.colour_type) + '</span> color selection only.</p>' +
-    '<p class="l ind2"><span class="ct">' + esc(s.colour_type) + '</span></p>' +
+    '<p class="l">' + esc(s.colour_count) + ' ' + esc(s.colour_type) + ' color selection only.</p>' +
     '<p class="l ind">Overall high ' + esc(s.mm_height) + 'mm including ' + esc(s.mm_clear) + 'mm floor clearance.</p>';
   terms.style.marginTop = "12pt";
 
@@ -914,7 +901,6 @@ document.addEventListener("input", e => {
     const hit = DB.customers.find(c => (c.code||"").toUpperCase() === t.value.trim().toUpperCase());
     if(hit) applyCustomer(hit, true);
   }
-  if(t.id === "calcUnit" || t.id === "calcSets") calcPreview();
   scheduleRender();
 });
 
@@ -926,46 +912,8 @@ document.addEventListener("change", e => {
   if(e.target.id === "model") scheduleRender();
 });
 
-function calcPreview(){
-  const u = parseFloat(F("calcUnit").value);
-  const n = parseInt(F("calcSets").value || "1", 10);
-  const box = F("calcPreview");
-  if(!u || u <= 0){ box.textContent = ""; return; }
-  const one = "RM " + money(u);
-  const text = (n && n > 1)
-    ? "RM " + u + " x " + n + " sets = RM " + money(u*n)
-    : one;
-  box.innerHTML = "Will insert: <b>" + esc(text) + "</b>";
-  return text;
-}
 
-F("btnCalcInsert").addEventListener("click", () => {
-  const text = calcPreview();
-  if(!text) return;
-  const ta = F("desc");
-  const pos = ta.selectionStart ?? ta.value.length;
-  const before = ta.value.slice(0, pos);
-  const after = ta.value.slice(pos);
-  const needNL = before && !before.endsWith("\n") ? "\n" : "";
-  ta.value = before + needNL + text + (after ? "\n" : "") + after;
-  ta.focus();
-  ta.selectionStart = ta.selectionEnd = (before + needNL + text).length;
-  scheduleRender();
-});
 
-F("btnAutoTotal").addEventListener("click", () => {
-  const lines = F("desc").value.split(/\r?\n/);
-  let sum = 0, found = false;
-  lines.forEach(l => {
-    const m = l.match(/=\s*RM\s*([\d,]+)/i);
-    if(m){ sum += parseFloat(m[1].replace(/,/g,"")); found = true; return; }
-    const s2 = l.trim().match(/^RM\s*([\d,]+)$/i);
-    if(s2){ sum += parseFloat(s2[1].replace(/,/g,"")); found = true; }
-  });
-  if(!found){ alert("No RM amounts found in the Description."); return; }
-  F("total").value = "RM " + money(sum);
-  scheduleRender();
-});
 
 F("btnSaveCust").addEventListener("click", () => {
   const code = F("c_code").value.trim().toUpperCase() || autoCode(F("c_name").value);
